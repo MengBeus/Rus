@@ -196,6 +196,8 @@ Rust替换条件：解析与标准化P99持续超过预算，且profiling确认P
 
 Python首版可将Shadow只用于回放和测试，避免双倍实时开销。Rust阶段再评估实时双副本。
 
+当前MD-03首版已实现：Depth WebSocket先行缓存、1000档REST快照对齐、Primary原子更新、前20档不可变快照、缺口自动重同步，以及仅用于回放测试的Shadow状态摘要。
+
 ## 7. MD-04 Event-Driven Pipeline
 
 对应参考图中的Lock-Free Queue、Event Stream和Nanosecond Timestamp。

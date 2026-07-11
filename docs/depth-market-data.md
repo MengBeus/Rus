@@ -77,7 +77,7 @@ BTCUSDT U=100 u=102 pu=99 bids=2 asks=1 first_bid=60000.1@0.003 first_ask=60000.
 
 ## 后续MD-03
 
-下一阶段实现：
+MD-03`order_book`已经实现：
 
 - 在接收Depth事件的同时请求`/fapi/v1/depth`快照。
 - 根据`lastUpdateId`丢弃过旧缓存事件并选择首个可应用事件。
@@ -85,3 +85,5 @@ BTCUSDT U=100 u=102 pu=99 bids=2 asks=1 first_bid=60000.1@0.003 first_ask=60000.
 - 数量0时删除档位。
 - 发生缺口时使订单簿失效并重新同步。
 - 使用回放版`ShadowRecoveryBook`检查一致性。
+
+完整设计见[Primary Order Book](./order-book.md)。
