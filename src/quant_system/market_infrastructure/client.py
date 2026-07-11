@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol, cast
 
@@ -94,7 +94,7 @@ class MarketStreamClient:
         self._random_value = random_value
         self._logger = logger or logging.getLogger(__name__)
 
-    async def frames(self) -> AsyncIterator[RawFrame]:
+    async def frames(self) -> AsyncGenerator[RawFrame]:
         """Continuously yield unparsed text frames until the task is cancelled."""
 
         retry_attempt = 0

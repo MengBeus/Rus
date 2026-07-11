@@ -5,23 +5,19 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from typing import Protocol
 
 from quant_system.exchange_metadata import BinanceExchangeInfoLoader, ExchangeMetadataError
-from quant_system.market_infrastructure import MarketStreamClient, MarketStreamConfig, RawFrame
+from quant_system.market_infrastructure import MarketStreamClient, MarketStreamConfig
 
 from .decoder import BookTickerDecoder
-from .errors import MarketDataError
 from .models import BookTickerEvent, BookTickerRules
+from .pipeline import BookTickerPipeline, RawFrameStream
 
 
 class RulesLoader(Protocol):
     async def load_book_ticker_rules(self, symbol: str) -> BookTickerRules: ...
-
-
-class RawFrameStream(Protocol):
-    def frames(self) -> AsyncIterator[RawFrame]: ...
 
 
 StreamFactory = Callable[[MarketStreamConfig], RawFrameStream]
@@ -68,17 +64,24 @@ async def _run(
     )
     stream = stream_factory(MarketStreamConfig(symbol=rules.symbol))
     decoder = BookTickerDecoder(rules)
+    pipeline = BookTickerPipeline(stream, decoder)
     count = 0
-    async for raw_frame in stream.frames():
-        try:
-            event = decoder.decode(raw_frame)
-        except MarketDataError as exc:
-            logging.getLogger(__name__).warning("frame rejected error=%s", type(exc).__name__)
-            continue
-        print(_format_event(event, rules))
-        count += 1
-        if count >= limit:
-            break
+    events = pipeline.events()
+    try:
+        async for event in events:
+            print(_format_event(event, rules))
+            count += 1
+            if count >= limit:
+                break
+    finally:
+        await events.aclose()
+    snapshot = pipeline.snapshot()
+    print(
+        f"pipeline health={snapshot.health.value} raw={snapshot.raw_received} "
+        f"normalized={snapshot.normalized} parse_rejected={snapshot.parse_rejected} "
+        f"quality_rejected={snapshot.quality_rejected} "
+        f"queue_high_watermark={snapshot.queue_high_watermark}"
+    )
 
 
 def main() -> None:

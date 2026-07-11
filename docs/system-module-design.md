@@ -145,6 +145,8 @@ Binance账户/订单事件
 
 首版实现：Python `asyncio`。
 
+当前代码中的`exchange_metadata`是MD-01的REST支持适配器，负责启动前加载和验证交易所规则；它不是新的顶层业务模块。
+
 Rust演进：使用Tokio网络层替换连接管理；如果未来获得机构级接口，再评估FIX/SBE、专用网络和共置。
 
 ## 5. MD-02 Market Data Feed Handler
@@ -166,6 +168,8 @@ Rust演进：使用Tokio网络层替换连接管理；如果未来获得机构�
 - 不在回调中执行策略、磁盘同步写入或网络下单。
 
 Python首版：一个读取任务和一个规范化任务，通过有界队列连接。
+
+当前`bookTicker`首版使用`BookTickerPipeline`实现读取任务、有界`RawFrame`队列、规范化任务和`BookTickerQualityGate`。队列满载时通过等待形成背压，不静默丢帧；重复、乱序、时间回退、交叉盘口或过期事件会被拒绝并将Feed标记为不可信。
 
 Rust替换条件：解析与标准化P99持续超过预算，且profiling确认Python解析为主要瓶颈。
 

@@ -8,7 +8,7 @@
 
 - `domain`稳定内核：定点金额、强类型ID、时间戳和事件元数据。
 - `market_infrastructure`公共行情连接层：接收 Binance BTCUSDT `bookTicker`原始帧、标记时间并自动重连。
-- `market_data`行情解析层：校验原始JSON并输出强类型`BookTickerEvent`。
+- `market_data`行情管线：通过有界队列完成解析、质量检查并输出可信`BookTickerEvent`。
 - `exchange_metadata`动态规则层：启动时读取 Binance `exchangeInfo`并注入交易精度。
 
 ## 目录结构

@@ -109,6 +109,36 @@ BTCUSDT update=123 bid=64225.8 -> PriceTicks(642258) bid_qty=1.784 -> QtyLots(17
 
 箭头左侧是恢复出的十进制值，右侧是系统内部用于计算的定点整数。收到指定数量的有效事件后程序自动退出。
 
+## 有界处理管线
+
+`BookTickerPipeline`把网络读取和标准化拆成两个独立异步任务，中间使用默认容量为`1024`的`asyncio.Queue`：
+
+```text
+MarketStreamClient
+→ 有界RawFrame队列
+→ BookTickerDecoder
+→ BookTickerQualityGate
+→ 可信BookTickerEvent
+```
+
+队列满时生产者执行`await queue.put()`等待消费者，不扩大队列，也不主动丢弃旧事件。标准事件输出队列同样有界，因此下游消费速度会逐级形成背压。取消或提前结束`events()`时，接收和标准化任务都会被取消，原始WebSocket生成器会被关闭。
+
+`MarketDataPipelineSnapshot`提供当前Feed健康状态和以下计数：收到原始帧、成功标准化、解析拒绝、质量拒绝及队列最高深度。日志只记录事件ID和错误类别，不写入原始正文。
+
+## BookTicker质量检查
+
+`BookTickerQualityGate`只允许可信事件进入下游：
+
+- 更新ID等于上一条时判定重复，小于上一条时判定乱序。
+- 交易所事件时间`E`或交易时间`T`小于上一条时判定时间回退；相同时间允许。
+- 最优买价高于最优卖价时判定交叉盘口；两者相等允许。
+- 从本机接收时间到完成检查超过1秒时判定过期，使用单调时钟计算。
+- `ConnectionId`变化时重置更新ID和时间基线，第一条合法报价即可建立新基线。
+
+`bookTicker.u`是订单簿更新ID，但相邻最优报价事件不保证数值连续，因此允许更新ID跳跃。真正的深度缺口检测要等Depth流接入后使用对应序号规则完成。
+
+解析或质量检查失败后，该事件不会输出，Feed状态变为`DEGRADED`；下一条合法事件恢复`HEALTHY`。快照保留最近一次问题类别，便于后续监控模块读取。
+
 ## 错误处理
 
 | 异常 | 场景 |
@@ -122,7 +152,7 @@ BTCUSDT update=123 bid=64225.8 -> PriceTicks(642258) bid_qty=1.784 -> QtyLots(17
 ## 后续兼容规则
 
 1. `exchange_metadata`通过`exchangeInfo`动态构建`BookTickerRules`，不改变解码器接口。
-2. 重复、乱序、时间回退和盘口交叉由独立数据质量组件检查。
+2. `BookTickerQualityGate`检查最优报价的重复、乱序、时间回退、过期和盘口交叉；Depth缺口检查后续实现。
 3. 深度事件和成交事件使用独立模型与解码器，不向`BookTickerEvent`堆叠无关字段。
 4. 保存层分别接收原始`RawFrame`和标准事件，不在解码热路径同步写磁盘。
 5. Rust版本保持相同整数单位、字段语义、ID继承和错误边界。
