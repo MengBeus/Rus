@@ -9,6 +9,7 @@
 - `domain`稳定内核：定点金额、强类型ID、时间戳和事件元数据。
 - `market_infrastructure`公共行情连接层：接收 Binance BTCUSDT `bookTicker`原始帧、标记时间并自动重连。
 - `market_data`行情管线：通过有界队列完成解析、质量检查并输出可信`BookTickerEvent`。
+- `market_data.depth`深度行情：解析`depth@100ms`增量并检查连接内序号连续性。
 - `exchange_metadata`动态规则层：启动时读取 Binance `exchangeInfo`并注入交易精度。
 
 ## 目录结构
@@ -39,6 +40,7 @@ Rus/
 - [Domain稳定内核](./docs/domain.md)
 - [公共行情连接层](./docs/market-infrastructure.md)
 - [行情解析模块](./docs/market-data.md)
+- [Depth深度增量行情](./docs/depth-market-data.md)
 - [动态交易规则](./docs/exchange-metadata.md)
 
 ## 接收公开行情
@@ -53,6 +55,12 @@ uv run python -m quant_system.market_infrastructure --limit 10
 
 ```powershell
 uv run python -m quant_system.market_data --limit 10
+```
+
+检查10条Depth增量和序号连续性：
+
+```powershell
+uv run python -m quant_system.market_data.depth --limit 10
 ```
 
 ## 开发检查

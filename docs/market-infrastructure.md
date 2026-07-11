@@ -2,7 +2,7 @@
 
 ## 目的与边界
 
-`market_infrastructure`负责连接 Binance BTCUSDT U 本位永续合约公共 WebSocket，给每条原始文本帧标记本地接收时间和连接身份，然后交给下一阶段的 `market_data`。
+`market_infrastructure`负责连接 Binance BTCUSDT U 本位永续合约公共 WebSocket，给每条原始文本帧标记本地接收时间和连接身份，然后交给下一阶段的 `market_data`。当前支持`bookTicker`和`depth@100ms`，每种流使用独立连接。
 
 ```text
 Binance bookTicker
@@ -17,7 +17,7 @@ Binance bookTicker
 
 ## 默认连接
 
-默认流地址：
+默认`bookTicker`流地址：
 
 ```text
 wss://fstream.binance.com/public/ws/btcusdt@bookTicker
@@ -28,6 +28,7 @@ wss://fstream.binance.com/public/ws/btcusdt@bookTicker
 | 字段 | 默认值 | 含义 |
 |---|---:|---|
 | `symbol` | `btcusdt` | Binance 合约符号 |
+| `stream` | `BOOK_TICKER` | `BOOK_TICKER`或`DEPTH_100MS` |
 | `endpoint` | `wss://fstream.binance.com/public/ws` | 公共原始流入口 |
 | `receive_timeout` | 15 秒 | 无行情后主动重连 |
 | `open_timeout` | 10 秒 | 建立连接超时 |

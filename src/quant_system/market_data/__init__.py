@@ -1,6 +1,16 @@
 """Public normalized market-data types and decoders."""
 
 from .decoder import BookTickerDecoder
+from .depth import (
+    DepthLevel,
+    DepthQualityDecision,
+    DepthQualityIssue,
+    DepthSequenceConfig,
+    DepthSequenceGate,
+    DepthUpdateDecoder,
+    DepthUpdateEvent,
+    DepthUpdateId,
+)
 from .errors import InvalidPayloadError, MarketDataError, UnexpectedStreamEventError
 from .models import BookTickerEvent, BookTickerRules, BookTickerUpdateId
 from .pipeline import (
@@ -26,6 +36,14 @@ __all__ = [
     "BookTickerQualityGate",
     "BookTickerRules",
     "BookTickerUpdateId",
+    "DepthLevel",
+    "DepthQualityDecision",
+    "DepthQualityIssue",
+    "DepthSequenceConfig",
+    "DepthSequenceGate",
+    "DepthUpdateDecoder",
+    "DepthUpdateEvent",
+    "DepthUpdateId",
     "FeedHealth",
     "InvalidPayloadError",
     "MarketDataError",

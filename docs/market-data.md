@@ -156,3 +156,5 @@ MarketStreamClient
 3. 深度事件和成交事件使用独立模型与解码器，不向`BookTickerEvent`堆叠无关字段。
 4. 保存层分别接收原始`RawFrame`和标准事件，不在解码热路径同步写磁盘。
 5. Rust版本保持相同整数单位、字段语义、ID继承和错误边界。
+
+BTCUSDT`depth@100ms`增量解析和连接内序号检查见[Depth深度增量行情](./depth-market-data.md)。

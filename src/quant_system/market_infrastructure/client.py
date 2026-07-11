@@ -23,8 +23,6 @@ from quant_system.domain import (
 from .config import MarketStreamConfig
 from .models import RawFrame
 
-SOURCE = "binance.usdm.book_ticker"
-
 
 class MarketWebSocket(Protocol):
     """Small part of a WebSocket connection used by this module."""
@@ -127,7 +125,7 @@ class MarketStreamClient:
                             schema_version=1,
                             event_id=EventId.new(),
                             correlation_id=CorrelationId.new(),
-                            source=SOURCE,
+                            source=self._config.source,
                             connection_id=connection_id,
                             exchange_time=None,
                             received_time=received_time,

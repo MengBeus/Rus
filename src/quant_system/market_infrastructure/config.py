@@ -3,7 +3,27 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 from urllib.parse import urlparse
+
+
+class MarketStreamKind(StrEnum):
+    """Supported Binance public raw streams."""
+
+    BOOK_TICKER = "book_ticker"
+    DEPTH_100MS = "depth_100ms"
+
+    @property
+    def stream_suffix(self) -> str:
+        if self is MarketStreamKind.BOOK_TICKER:
+            return "bookTicker"
+        return "depth@100ms"
+
+    @property
+    def source(self) -> str:
+        if self is MarketStreamKind.BOOK_TICKER:
+            return "binance.usdm.book_ticker"
+        return "binance.usdm.depth_100ms"
 
 
 @dataclass(frozen=True, slots=True)
@@ -11,6 +31,7 @@ class MarketStreamConfig:
     """Validated settings for one Binance raw WebSocket stream."""
 
     symbol: str = "btcusdt"
+    stream: MarketStreamKind = MarketStreamKind.BOOK_TICKER
     endpoint: str = "wss://fstream.binance.com/public/ws"
     receive_timeout: float = 15.0
     open_timeout: float = 10.0
@@ -27,6 +48,8 @@ class MarketStreamConfig:
         if not normalized_symbol.isalnum():
             raise ValueError("symbol must contain only letters and digits")
         object.__setattr__(self, "symbol", normalized_symbol)
+        if not isinstance(self.stream, MarketStreamKind):
+            raise ValueError("stream must be a MarketStreamKind")
 
         if not isinstance(self.endpoint, str):
             raise ValueError("endpoint must be a WebSocket URL")
@@ -56,9 +79,13 @@ class MarketStreamConfig:
 
     @property
     def stream_url(self) -> str:
-        """Return the raw public bookTicker stream URL."""
+        """Return the configured raw public stream URL."""
 
-        return f"{self.endpoint}/{self.symbol}@bookTicker"
+        return f"{self.endpoint}/{self.symbol}@{self.stream.stream_suffix}"
+
+    @property
+    def source(self) -> str:
+        return self.stream.source
 
     def retry_delay(self, attempt: int) -> float:
         """Return the capped exponential delay before jitter."""

@@ -171,6 +171,8 @@ Python首版：一个读取任务和一个规范化任务，通过有界队列�
 
 当前`bookTicker`首版使用`BookTickerPipeline`实现读取任务、有界`RawFrame`队列、规范化任务和`BookTickerQualityGate`。队列满载时通过等待形成背压，不静默丢帧；重复、乱序、时间回退、交叉盘口或过期事件会被拒绝并将Feed标记为不可信。
 
+当前`depth@100ms`首版已实现强类型增量事件和连接内`pu → u`连续性检查；REST快照对齐、价格档位合并和缺口后的重同步仍属于MD-03。
+
 Rust替换条件：解析与标准化P99持续超过预算，且profiling确认Python解析为主要瓶颈。
 
 ## 6. MD-03 Order Book Cluster

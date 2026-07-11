@@ -8,7 +8,11 @@ from dataclasses import FrozenInstanceError
 import pytest
 
 from quant_system.domain import MonotonicNanos, UnixNanos
-from quant_system.market_infrastructure import MarketStreamClient, MarketStreamConfig
+from quant_system.market_infrastructure import (
+    MarketStreamClient,
+    MarketStreamConfig,
+    MarketStreamKind,
+)
 
 
 class Disconnected(Exception):
@@ -102,6 +106,24 @@ def test_raw_frames_have_fresh_metadata_and_share_connection_id() -> None:
         assert not hasattr(first, "__dict__")
         with pytest.raises(FrozenInstanceError):
             first.text = "changed"  # type: ignore[misc]
+
+    asyncio.run(scenario())
+
+
+def test_depth_frames_use_depth_source() -> None:
+    async def scenario() -> None:
+        connector = FakeConnector([FakeConnection(FakeWebSocket(["depth"]))])
+        client = MarketStreamClient(
+            MarketStreamConfig(stream=MarketStreamKind.DEPTH_100MS),
+            connector=connector,
+        )
+        frames = client.frames()
+
+        frame = await anext(frames)
+        await frames.aclose()
+
+        assert frame.metadata.source == "binance.usdm.depth_100ms"
+        assert connector.calls[0][0].endswith("btcusdt@depth@100ms")
 
     asyncio.run(scenario())
 
