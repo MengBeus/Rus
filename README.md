@@ -4,7 +4,10 @@
 
 ## 当前状态
 
-已完成`domain`稳定内核：定点金额、强类型ID、时间戳和事件元数据。
+已完成：
+
+- `domain`稳定内核：定点金额、强类型ID、时间戳和事件元数据。
+- `market_infrastructure`公共行情连接层：接收 Binance BTCUSDT `bookTicker`原始帧、标记时间并自动重连。
 
 ## 目录结构
 
@@ -12,8 +15,10 @@
 Rus/
 ├─ docs/                       # 需求、架构、技术栈与领域文档
 │  └─ assets/architecture/     # 架构参考图片
-├─ src/quant_system/domain/    # 已实现的稳定领域内核
-├─ tests/domain/               # domain单元与属性测试
+├─ src/quant_system/domain/                  # 稳定领域内核
+├─ src/quant_system/market_infrastructure/   # Binance公共行情连接层
+├─ tests/domain/                             # domain单元与属性测试
+├─ tests/market_infrastructure/              # 连接层离线与可选公网测试
 ├─ pyproject.toml              # Python项目和工具配置
 └─ uv.lock                     # 锁定依赖版本
 ```
@@ -27,6 +32,15 @@ Rus/
 - [技术栈](./docs/tech-stack.md)
 - [系统架构](./docs/architecture.md)
 - [Domain稳定内核](./docs/domain.md)
+- [公共行情连接层](./docs/market-infrastructure.md)
+
+## 接收公开行情
+
+接收10条BTCUSDT最优买卖价原始帧后退出：
+
+```powershell
+uv run python -m quant_system.market_infrastructure --limit 10
+```
 
 ## 开发检查
 
