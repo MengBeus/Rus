@@ -38,7 +38,7 @@ REST响应被转换为`DepthSnapshot`：
 4. 首个应用事件必须满足`U <= lastUpdateId <= u`。
 5. 后续事件必须满足`pu == 本地last_update_id`。
 
-同步等待最多10秒。如果缓存已经前进到`U > lastUpdateId`仍未找到桥接事件，则该快照过旧，立即重新开始同步。
+同步等待最多10秒。如果缓存已经前进到`U > lastUpdateId`仍未找到桥接事件，则该快照过旧。系统保留该候选事件并在同一条WebSocket连接上重新获取快照，最多刷新3次；仍无法桥接时才关闭连接并进入外层恢复退避。
 
 规则依据Binance [本地订单簿同步说明](https://developers.binance.com/en/docs/products/derivatives-trading-usds-futures/websocket-market-streams/How-to-manage-a-local-order-book-correctly)。
 
@@ -72,6 +72,8 @@ imbalance保留整数分子和分母，不使用float或隐式舍入。价差允
 5. 成功进入`READY`后重置重试计数。
 
 重连本身不恢复可信状态；只有重新完成快照对齐才会再次发布。
+
+恢复日志同时输出异常类型和具体`reason`，可区分桥接超时、快照持续落后、Depth解析失败和实时序号缺口。
 
 ## ShadowRecoveryBook
 

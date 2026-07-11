@@ -160,11 +160,38 @@ def test_rejects_buffer_that_advanced_beyond_snapshot() -> None:
     async def scenario() -> None:
         connection = ConnectionId.new()
         stream = FakeStream([raw(101, 102, 100, connection=connection)])
-        sync = synchronizer([stream], FakeSnapshotLoader([rest_snapshot()]))
+        sync = synchronizer(
+            [stream],
+            FakeSnapshotLoader([rest_snapshot()]),
+            config=OrderBookSynchronizerConfig(max_snapshot_refreshes=0),
+        )
 
-        with pytest.raises(OrderBookSyncError, match="advanced"):
+        with pytest.raises(OrderBookSyncError, match="remained behind"):
             await anext(sync.synchronize_once())
         assert sync.status is OrderBookStatus.SYNCING
+        assert stream.closed is True
+
+    asyncio.run(scenario())
+
+
+def test_refreshes_stale_snapshot_without_reconnecting_stream() -> None:
+    async def scenario() -> None:
+        connection = ConnectionId.new()
+        stream = FakeStream(
+            [raw(101, 102, 100, connection=connection)],
+            endless=True,
+        )
+        stale = rest_snapshot(last_update_id=100)
+        fresh = rest_snapshot(last_update_id=102)
+        loader = FakeSnapshotLoader([stale, fresh])
+        sync = synchronizer([stream], loader)
+        cycle = sync.synchronize_once()
+
+        snapshot = await anext(cycle)
+        await cycle.aclose()
+
+        assert snapshot.last_update_id.value == 102
+        assert loader.calls == 2
         assert stream.closed is True
 
     asyncio.run(scenario())

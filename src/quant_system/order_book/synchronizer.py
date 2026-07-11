@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+from collections import deque
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -39,6 +40,7 @@ class OrderBookSynchronizerConfig:
     initial_retry_delay: float = 1.0
     max_retry_delay: float = 30.0
     retry_jitter: float = 0.2
+    max_snapshot_refreshes: int = 3
 
     def __post_init__(self) -> None:
         if type(self.buffer_capacity) is not int or self.buffer_capacity <= 0:
@@ -51,6 +53,8 @@ class OrderBookSynchronizerConfig:
             raise ValueError("max_retry_delay must be at least initial_retry_delay")
         if not isinstance(self.retry_jitter, int | float) or not 0 <= self.retry_jitter <= 1:
             raise ValueError("retry_jitter must be between 0 and 1")
+        if type(self.max_snapshot_refreshes) is not int or self.max_snapshot_refreshes < 0:
+            raise ValueError("max_snapshot_refreshes must be a non-negative integer")
 
     def retry_delay(self, attempt: int) -> float:
         return min(float(self.initial_retry_delay * (2**attempt)), self.max_retry_delay)
@@ -125,8 +129,9 @@ class OrderBookSynchronizer:
                 delay = base_delay * (1 + self._config.retry_jitter * self._random_value())
                 retry_attempt += 1
                 self._logger.warning(
-                    "order book invalid error=%s retry=%d delay=%.3f",
+                    "order book invalid error=%s reason=%s retry=%d delay=%.3f",
                     type(exc).__name__,
+                    exc,
                     retry_attempt,
                     delay,
                 )
@@ -141,8 +146,21 @@ class OrderBookSynchronizer:
         receiver = asyncio.create_task(self._receive(buffer), name="order-book-depth-receiver")
         try:
             await asyncio.sleep(0)
-            rest_snapshot = await self._snapshot_loader.load(self._symbol, self._rules)
-            bridge = await self._find_bridge(buffer, rest_snapshot)
+            pending: deque[DepthUpdateEvent] = deque()
+            rest_snapshot: DepthSnapshot | None = None
+            bridge: DepthUpdateEvent | None = None
+            for refresh in range(self._config.max_snapshot_refreshes + 1):
+                rest_snapshot = await self._snapshot_loader.load(self._symbol, self._rules)
+                bridge = await self._find_bridge(buffer, rest_snapshot, pending)
+                if bridge is not None:
+                    break
+                self._logger.info(
+                    "depth snapshot behind stream last_update_id=%s refresh=%d",
+                    rest_snapshot.last_update_id.value,
+                    refresh + 1,
+                )
+            if rest_snapshot is None or bridge is None:
+                raise OrderBookSyncError("snapshot remained behind buffered depth events")
             self._book.load_snapshot(rest_snapshot)
             self._book.apply_bridge(bridge)
             self._status = OrderBookStatus.READY
@@ -161,18 +179,24 @@ class OrderBookSynchronizer:
         self,
         buffer: asyncio.Queue[_BufferItem],
         snapshot: DepthSnapshot,
-    ) -> DepthUpdateEvent:
+        pending: deque[DepthUpdateEvent],
+    ) -> DepthUpdateEvent | None:
         snapshot_id = snapshot.last_update_id.value
         try:
             async with asyncio.timeout(self._config.sync_timeout):
                 while True:
-                    event = self._event_or_raise(await buffer.get())
+                    event = (
+                        pending.popleft()
+                        if pending
+                        else self._event_or_raise(await buffer.get())
+                    )
                     if event.final_update_id.value < snapshot_id:
                         continue
                     if event.first_update_id.value <= snapshot_id <= event.final_update_id.value:
                         return event
                     if event.first_update_id.value > snapshot_id:
-                        raise OrderBookSyncError("buffer advanced beyond snapshot lastUpdateId")
+                        pending.appendleft(event)
+                        return None
         except TimeoutError as exc:
             raise OrderBookSyncError("timed out waiting for a snapshot bridge") from exc
 
