@@ -8,6 +8,7 @@
 
 - `domain`稳定内核：定点金额、强类型ID、时间戳和事件元数据。
 - `market_infrastructure`公共行情连接层：接收 Binance BTCUSDT `bookTicker`原始帧、标记时间并自动重连。
+- `market_data`行情解析层：校验原始JSON并输出强类型`BookTickerEvent`。
 
 ## 目录结构
 
@@ -17,8 +18,10 @@ Rus/
 │  └─ assets/architecture/     # 架构参考图片
 ├─ src/quant_system/domain/                  # 稳定领域内核
 ├─ src/quant_system/market_infrastructure/   # Binance公共行情连接层
+├─ src/quant_system/market_data/             # bookTicker解析与标准化
 ├─ tests/domain/                             # domain单元与属性测试
 ├─ tests/market_infrastructure/              # 连接层离线与可选公网测试
+├─ tests/market_data/                        # 行情解析测试
 ├─ pyproject.toml              # Python项目和工具配置
 └─ uv.lock                     # 锁定依赖版本
 ```
@@ -33,6 +36,7 @@ Rus/
 - [系统架构](./docs/architecture.md)
 - [Domain稳定内核](./docs/domain.md)
 - [公共行情连接层](./docs/market-infrastructure.md)
+- [行情解析模块](./docs/market-data.md)
 
 ## 接收公开行情
 
@@ -40,6 +44,12 @@ Rus/
 
 ```powershell
 uv run python -m quant_system.market_infrastructure --limit 10
+```
+
+可视化检查行情标准化结果：
+
+```powershell
+uv run python -m quant_system.market_data --limit 10 --tick-size 0.1 --step-size 0.001
 ```
 
 ## 开发检查
