@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 from decimal import Decimal
 
+import pytest
+
 from quant_system.domain import EventMetadata, PriceTicks, QtyLots, UnixMillis
+from quant_system.exchange_metadata import ExchangeInfoTransportError
 from quant_system.market_data import BookTickerEvent, BookTickerRules, BookTickerUpdateId
-from quant_system.market_data.__main__ import _format_event
+from quant_system.market_data.__main__ import _format_event, _run
 
 
 def test_format_event_shows_decimal_and_fixed_point_values() -> None:
@@ -35,3 +39,28 @@ def test_format_event_shows_decimal_and_fixed_point_values() -> None:
     assert "bid_qty=1.784 -> QtyLots(1784)" in output
     assert "ask=64225.9 -> PriceTicks(642259)" in output
     assert "ask_qty=7.982 -> QtyLots(7982)" in output
+
+
+def test_rule_load_failure_prevents_websocket_creation() -> None:
+    class FailingLoader:
+        async def load_book_ticker_rules(self, symbol: str) -> BookTickerRules:
+            raise ExchangeInfoTransportError(symbol)
+
+    stream_created = False
+
+    def stream_factory(config: object) -> object:
+        nonlocal stream_created
+        stream_created = True
+        raise AssertionError(config)
+
+    async def scenario() -> None:
+        with pytest.raises(ExchangeInfoTransportError):
+            await _run(
+                10,
+                "BTCUSDT",
+                loader=FailingLoader(),
+                stream_factory=stream_factory,  # type: ignore[arg-type]
+            )
+
+    asyncio.run(scenario())
+    assert stream_created is False

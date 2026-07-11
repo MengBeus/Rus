@@ -45,7 +45,7 @@ Binance当前公共流还包含合约对字段`ps`和合约类型字段`st`。
 - `step_size`：数量最小变动单位。
 - `symbol_type`：预期合约类型，首版默认U本位`1`。
 
-`tick_size`和`step_size`必须是正数、有限的`Decimal`，不能使用`float`。它们不能永久写死在解析器中，因为交易所可能调整规则；生产环境后续应在启动时从`/exchangeInfo`读取并注入。规则含义参考 Binance [PRICE_FILTER与LOT_SIZE](https://developers.binance.com/zh-CN/docs/products/derivatives-trading-usds-futures/common-definition)。
+`tick_size`和`step_size`必须是正数、有限的`Decimal`，不能使用`float`。它们不能永久写死在解析器中，因为交易所可能调整规则；启动入口通过`exchange_metadata`从`/exchangeInfo`动态读取并注入。规则含义参考 Binance [PRICE_FILTER与LOT_SIZE](https://developers.binance.com/zh-CN/docs/products/derivatives-trading-usds-futures/common-definition)。
 
 例如价格`60000.1`在`tick_size=0.1`时转换为`PriceTicks(600001)`；数量`0.003`在`step_size=0.001`时转换为`QtyLots(3)`。不能精确整除时直接失败，不会四舍五入。
 
@@ -95,10 +95,10 @@ assert event.metadata.correlation_id == raw.metadata.correlation_id
 
 ## 实时可视化验证
 
-调试入口会连接公共行情，把十进制值和转换后的定点整数并排显示。精度参数必须显式提供，避免程序内部写死交易规则：
+调试入口先动态加载交易规则，再连接公共行情，把十进制值和转换后的定点整数并排显示：
 
 ```powershell
-uv run python -m quant_system.market_data --limit 10 --tick-size 0.1 --step-size 0.001
+uv run python -m quant_system.market_data --limit 10
 ```
 
 示例输出：
@@ -121,7 +121,7 @@ BTCUSDT update=123 bid=64225.8 -> PriceTicks(642258) bid_qty=1.784 -> QtyLots(17
 
 ## 后续兼容规则
 
-1. 下一阶段通过`exchangeInfo`动态构建`BookTickerRules`，不改变解码器接口。
+1. `exchange_metadata`通过`exchangeInfo`动态构建`BookTickerRules`，不改变解码器接口。
 2. 重复、乱序、时间回退和盘口交叉由独立数据质量组件检查。
 3. 深度事件和成交事件使用独立模型与解码器，不向`BookTickerEvent`堆叠无关字段。
 4. 保存层分别接收原始`RawFrame`和标准事件，不在解码热路径同步写磁盘。

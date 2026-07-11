@@ -5,32 +5,32 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-from decimal import Decimal, InvalidOperation
+from collections.abc import AsyncIterator, Callable
+from typing import Protocol
 
-from quant_system.market_infrastructure import MarketStreamClient, MarketStreamConfig
+from quant_system.exchange_metadata import BinanceExchangeInfoLoader, ExchangeMetadataError
+from quant_system.market_infrastructure import MarketStreamClient, MarketStreamConfig, RawFrame
 
 from .decoder import BookTickerDecoder
 from .errors import MarketDataError
 from .models import BookTickerEvent, BookTickerRules
 
 
-def _positive_decimal(value: str) -> Decimal:
-    try:
-        result = Decimal(value)
-    except InvalidOperation as exc:
-        raise argparse.ArgumentTypeError("must be a decimal number") from exc
-    if not result.is_finite() or result <= 0:
-        raise argparse.ArgumentTypeError("must be a positive finite decimal")
-    return result
+class RulesLoader(Protocol):
+    async def load_book_ticker_rules(self, symbol: str) -> BookTickerRules: ...
+
+
+class RawFrameStream(Protocol):
+    def frames(self) -> AsyncIterator[RawFrame]: ...
+
+
+StreamFactory = Callable[[MarketStreamConfig], RawFrameStream]
 
 
 def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Inspect normalized Binance bookTicker events")
     parser.add_argument("--limit", type=int, default=10, help="number of events to display")
     parser.add_argument("--symbol", default="BTCUSDT", help="expected Binance symbol")
-    parser.add_argument("--pair", default="BTCUSDT", help="expected Binance pair")
-    parser.add_argument("--tick-size", type=_positive_decimal, required=True)
-    parser.add_argument("--step-size", type=_positive_decimal, required=True)
     arguments = parser.parse_args()
     if arguments.limit <= 0:
         parser.error("--limit must be greater than zero")
@@ -53,8 +53,20 @@ def _format_event(event: BookTickerEvent, rules: BookTickerRules) -> str:
     )
 
 
-async def _run(limit: int, rules: BookTickerRules) -> None:
-    stream = MarketStreamClient(MarketStreamConfig(symbol=rules.symbol))
+async def _run(
+    limit: int,
+    symbol: str,
+    *,
+    loader: RulesLoader | None = None,
+    stream_factory: StreamFactory = MarketStreamClient,
+) -> None:
+    rules_loader = loader or BinanceExchangeInfoLoader()
+    rules = await rules_loader.load_book_ticker_rules(symbol)
+    print(
+        f"rules symbol={rules.symbol} pair={rules.pair} "
+        f"tick_size={rules.tick_size} step_size={rules.step_size}"
+    )
+    stream = stream_factory(MarketStreamConfig(symbol=rules.symbol))
     decoder = BookTickerDecoder(rules)
     count = 0
     async for raw_frame in stream.frames():
@@ -71,14 +83,12 @@ async def _run(limit: int, rules: BookTickerRules) -> None:
 
 def main() -> None:
     arguments = _arguments()
-    rules = BookTickerRules(
-        symbol=arguments.symbol,
-        pair=arguments.pair,
-        tick_size=arguments.tick_size,
-        step_size=arguments.step_size,
-    )
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    asyncio.run(_run(arguments.limit, rules))
+    try:
+        asyncio.run(_run(arguments.limit, arguments.symbol))
+    except ExchangeMetadataError as exc:
+        logging.getLogger(__name__).error("startup stopped: %s", exc)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":
