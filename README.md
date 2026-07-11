@@ -12,6 +12,7 @@
 - `market_data.depth`深度行情：解析`depth@100ms`增量并检查连接内序号连续性。
 - `exchange_metadata`动态规则层：启动时读取 Binance `exchangeInfo`并注入交易精度。
 - `order_book`本地订单簿：对齐1000档REST快照与Depth增量，发布前20档可信快照。
+- `event_pipeline`事件管线：通过三类有界优先级队列确定性分发行情、账户和控制事件。
 
 ## 目录结构
 
@@ -24,10 +25,12 @@ Rus/
 ├─ src/quant_system/market_data/             # bookTicker解析与标准化
 ├─ src/quant_system/exchange_metadata/       # 动态交易规则加载
 ├─ src/quant_system/order_book/              # Primary订单簿与快照同步
+├─ src/quant_system/event_pipeline/          # 有界优先级事件管线
 ├─ tests/domain/                             # domain单元与属性测试
 ├─ tests/market_infrastructure/              # 连接层离线与可选公网测试
 ├─ tests/market_data/                        # 行情解析测试
 ├─ tests/order_book/                         # 快照同步与订单簿测试
+├─ tests/event_pipeline/                     # 队列、优先级与故障语义测试
 ├─ pyproject.toml              # Python项目和工具配置
 └─ uv.lock                     # 锁定依赖版本
 ```
@@ -46,6 +49,7 @@ Rus/
 - [Depth深度增量行情](./docs/depth-market-data.md)
 - [动态交易规则](./docs/exchange-metadata.md)
 - [Primary Order Book](./docs/order-book.md)
+- [MD-04有界事件管线](./docs/event-pipeline.md)
 
 ## 接收公开行情
 
@@ -71,6 +75,12 @@ uv run python -m quant_system.market_data.depth --limit 10
 
 ```powershell
 uv run python -m quant_system.order_book --limit 10
+```
+
+将10条可信订单簿快照通过事件管线分发：
+
+```powershell
+uv run python -m quant_system.event_pipeline --limit 10
 ```
 
 ## 开发检查

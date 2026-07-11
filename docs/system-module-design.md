@@ -221,6 +221,8 @@ Python首版可将Shadow只用于回放和测试，避免双倍实时开销。Ru
 
 Python首版使用`asyncio.Queue`。Rust阶段替换为bounded channel或SPSC ring buffer，但保持事件schema不变。
 
+当前MD-04首版已实现三个有界通道，固定采用`CONTROL → ACCOUNT → MARKET`优先级；通道内部保持FIFO，并分别记录发布序号和分发序号。Market满载会降级并停止开仓，Account满载会进入故障并触发对账，Control满载则视为关键故障。订阅者按注册顺序串行执行并受超时约束。实时调试入口已将MD-03的`OrderBookSnapshot`接入Market通道；具体账户事件schema留到OMS阶段实现。
+
 ## 8. MD-05 Strategy Engines
 
 对应参考图中的Trading Logic、Arbitrage Logic、Market-Making Logic和FPGA Engine。
